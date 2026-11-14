@@ -9,6 +9,8 @@ import java.net.InetAddress;
  * LibTMachine // LibTMachine
  * 
  * Basic UDP controller for TimeMachine clocks.
+ * 
+ * @author Matthew R. Clark (MClarkDev.com, 2021-2026)
  */
 public class LibTMachine {
 
