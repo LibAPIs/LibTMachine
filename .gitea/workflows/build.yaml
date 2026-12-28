@@ -13,9 +13,6 @@ jobs:
       with:
         distribution: temurin
         java-version: '17'
-        server-id: gitea
-        server-username: GITHUB_ACTOR
-        server-password: DEPLOY_TOKEN
         overwrite-settings: false
     - name: Check out the triggering commit
       env:
@@ -25,14 +22,8 @@ jobs:
         git init -q .
         git fetch --depth=1 --no-tags "ssh://git@git.mclarkdev.com:2222/${{ gitea.repository }}.git" "$BUILD_SHA"
         git checkout -q --detach "$BUILD_SHA"
-    - name: Verify without publishing
-      if: github.event_name != 'push' || (github.ref != 'refs/heads/master' && !startsWith(github.ref, 'refs/heads/release/'))
+    - name: Build and verify
       run: mvn -B -ntp -nsu clean verify
-    - name: Build and publish artifacts
-      if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/release/'))
-      run: mvn -B -ntp -nsu clean deploy
-      env:
-        DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
     - name: Archive job artifacts
       uses: actions/upload-artifact@v3
       with:
@@ -41,3 +32,17 @@ jobs:
         path: |
           target/*.jar
           target/*.asc
+    - name: Publish verified Maven artifacts
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/release/'))
+      env:
+        DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+      run: |
+        set -eu
+        : "${DEPLOY_TOKEN:?Set the DEPLOY_TOKEN Actions secret with package write access to LibAPIs}"
+        set -- target/libtmachine-*-sources.jar
+        test "$#" -eq 1 && test -f "$1" || exit 1
+        base=${1%-sources.jar}
+        mvn -B -ntp -nsu -s .gitea/maven-settings.xml \
+          org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
+          -DrepositoryId=gitea -Durl=https://git.mclarkdev.com/api/packages/LibAPIs/maven \
+          -DpomFile=pom.xml -Dfile="$base.jar" -Dsources="$base-sources.jar" -Djavadoc="$base-javadoc.jar"
