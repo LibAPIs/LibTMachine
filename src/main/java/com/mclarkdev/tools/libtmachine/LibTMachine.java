@@ -8,7 +8,8 @@ import java.net.InetAddress;
 /**
  * LibTMachine // LibTMachine
  * 
- * Basic UDP controller for TimeMachine clocks.
+ * UDP controller for TimeMachine clocks. Command methods report local send
+ * success only. They do not wait for a reply from the clock.
  * 
  * @author Matthew R. Clark (MClarkDev.com, 2021-2026)
  */
@@ -22,7 +23,7 @@ public class LibTMachine {
 	 * Instantiate a new instance of the LibTMachine controller.
 	 * 
 	 * @param clock the clock address
-	 * @throws IOException failure resolving address
+	 * @throws IOException if the socket cannot be opened or the address cannot be resolved
 	 */
 	public LibTMachine(String clock) throws IOException {
 
@@ -95,9 +96,12 @@ public class LibTMachine {
 	}
 
 	/**
-	 * Sends a command to the clock. Toggles the on-board relay for 3 seconds.
-	 * 
-	 * @return command sent
+	 * Requests a three-second relay toggle by sending a UDP datagram to port 7372.
+	 * The controller does not verify receipt or the resulting relay state.
+	 *
+	 * @return {@code true} if the local send completes, or {@code false} on an I/O failure
+	 * @throws IOException declared by the API, although the send helper currently catches
+	 *                     I/O failures and returns {@code false}
 	 */
 	public boolean toggleRelay() throws IOException {
 		return send(new byte[] { (byte) 0xB4, (byte) 0x01, (byte) 0x00 });
